@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Puzzle Anime — Completo</title>
+<style>
+  :root{
+    --bg:#0f0f12; --card:#1f1b2e; --accent:#ff00dd; --accent-2:#ff77cc; --muted:#aaa;
+  }
+  body{
+    margin:0; font-family:Inter,Arial,Helvetica,sans-serif; background:var(--bg); color:#fff;
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  }
+  header{padding:18px 12px; text-align:center;}
+  h1{margin:0;font-size:1.6rem}
+  .container{max-width:1100px;margin:16px auto;padding:12px}
+  .personajes{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+  .personaje{width:120px;border-radius:10px;overflow:hidden;border:2px solid transparent;cursor:pointer;user-select:none;background:linear-gradient(180deg,#222,#1a1226);padding:6px;text-align:center}
+  .personaje img{width:100%;height:110px;object-fit:cover;border-radius:6px}
+  .personaje p{margin:6px 0 0;font-size:0.9rem}
+  .personaje.selected{border-color:var(--accent)}
+  .controls{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  select, button{padding:10px 16px;border-radius:8px;border:none;font-size:15px}
+  button.btn-play{background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+  button.btn-play:hover{background:#cc00bb}
+  #juego-container{display:none;margin-top:18px;align-items:center;flex-direction:column}
+  #info{margin-top:6px;text-align:center}
+  #panel{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;align-items:flex-start;margin-top:14px}
+  #puzzle{background:#2a2430;display:grid;gap:4px;padding:6px;border-radius:10px}
+  #piezas-suelta{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+  .pieza{background-size:cover;background-repeat:no-repeat; cursor:grab; border-radius:6px; border:2px solid transparent; touch-action:manipulation}
+  .pieza.selected{outline:3px solid var(--accent); outline-offset:-3px}
+  #botones-abajo{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  #btn-piezas-correctas,#btn-reiniciar{background:var(--accent);color:#fff;border:none;padding:10px 18px;border-radius:9px;font-weight:700;cursor:pointer}
+  #btn-piezas-correctas{cursor:default}
+  footer{margin-top:26px; text-align:center;color:var(--muted); font-size:13px;padding-bottom:30px}
+  #form-nombre-record{display:none;gap:8px;justify-content:center;margin-top:14px}
+  #form-nombre-record input{padding:8px 10px;border-radius:8px;border:2px solid #332133;background:#15121a;color:#fff;font-size:15px}
+  #tabla-records{display:none;margin-top:18px;width:100%;max-width:980px;border-collapse:collapse;border-radius:8px;overflow:hidden}
+  #tabla-records th,#tabla-records td{padding:8px 10px;border:1px solid rgba(255,0,221,0.12);text-align:center;font-size:14px}
+  #tabla-records th{background:#2a1630;color:#fff}
+  #contador-visitas{position:fixed;right:12px;bottom:8px;background:rgba(255,0,221,0.12);padding:6px 10px;border-radius:999px;color:#ffd6ff;font-weight:700;font-size:13px}
+  @media (max-width:700px){ #panel{flex-direction:column;align-items:center} .personaje{width:100px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Puzzle Anime</h1>
+  <div style="font-size:0.95rem;color:#ddd;margin-top:6px">Selecciona un personaje, elige dificultad y diviértete</div>
+</header>
+
+<div class="container">
+  <div class="personajes" id="personajes"></div>
+
+  <div class="controls">
+    <label for="dificultad" style="display:flex;align-items:center;gap:8px">
+      <span style="color:#ddd">Dificultad</span>
+      <select id="dificultad">
+        <option value="3">Fácil (3x3)</option>
+        <option value="4">Medio (4x4)</option>
+        <option value="5">Difícil (5x5)</option>
+        <option value="6">Experto (6x6)</option>
+        <option value="7">Maestro (7x7)</option>
+        <option value="8">Leyenda (8x8)</option>
+      </select>
+    </label>
+    <button id="jugar" class="btn-play">Jugar</button>
+  </div>
+
+  <div id="juego-container">
+    <div id="info">
+      <div>Tiempo: <span id="tiempo">0</span>s &nbsp;|&nbsp; Movimientos: <span id="movimientos">0</span></div>
+      <div style="margin-top:6px;">Récord Tiempo: <span id="recordTiempo">-</span> &nbsp;|&nbsp; Récord Movimientos: <span id="recordMov">-</span></div>
+    </div>
+
+    <div id="panel">
+      <div id="puzzle" tabindex="0" aria-label="Tablero del puzzle"></div>
+    </div>
+
+    <div id="piezas-suelta" aria-label="Piezas sueltas"></div>
+
+    <div id="botones-abajo">
+      <button id="btn-piezas-correctas">Piezas correctas 0/0</button>
+      <button id="btn-reiniciar">Reiniciar</button>
+    </div>
+
+    <form id="form-nombre-record" autocomplete="off">
+      <input id="input-nombre" placeholder="Tu nombre kawaii" maxlength="20" />
+      <button type="submit" class="btn-play">Guardar récord</button>
+    </form>
+
+    <table id="tabla-records" aria-label="Tabla de récords">
+      <thead>
+        <tr>
+          <th>#</th><th>Personaje</th><th>Dificultad</th><th>Tiempo (s)</th><th>Piezas movidas</th><th>Nombre</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-records"></tbody>
+    </table>
+  </div>
+
+  <footer>Juego diseñado por тaкιѕ™</footer>
+</div>
+
+<div id="contador-visitas">Visitas: <span id="num-visitas">0</span></div>
+
+<!-- Sonidos sutiles -->
+<audio id="audio-success" preload="auto" src="https://freesound.org/data/previews/320/320655_5260877-lq.mp3"></audio>
+<audio id="audio-error" preload="auto" src="https://freesound.org/data/previews/145/145964_2582386-lq.mp3"></audio>
+<audio id="audio-felicidades" preload="auto" src="https://freesound.org/data/previews/270/270404_5121236-lq.mp3"></audio>
+
+<!-- Contenedores invisibles para players YouTube -->
+<div id="yt-players" style="display:none;">
+  <div id="player-Mitsuri"></div>
+  <div id="player-Momo"></div>
+  <div id="player-Nezuko"></div>
+  <div id="player-Kakashi"></div>
+  <div id="player-Obanai"></div>
+  <div id="player-Satoru"></div>
+</div>
+
+<!-- YouTube Iframe API -->
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+/* -------------------------
+   Datos personajes + videos
+   ------------------------- */
+const personajesData = [
+  { key:"Mitsuri", nombre:"Mitsuri", imagen:"https://xatimg.com/image/BjFxhV5ENFkH.jpg", videoId:"JA1sHzlkcbk" },
+  { key:"Momo", nombre:"Momo Ayasen", imagen:"https://xatimg.com/image/dSsz7VY5n0Bp.jpg", videoId:"qPdPjWkJZF8" },
+  { key:"Nezuko", nombre:"Nezuko", imagen:"https://xatimg.com/image/CwcbT7MgkZ4M.jpg", videoId:"GT4WNcEbHGk" },
+  { key:"Kakashi", nombre:"Kakashi", imagen:"https://xatimg.com/image/ULLyAwVAEOTx.jpg", videoId:"qbEeWIRCL6o" },
+  { key:"Obanai", nombre:"Obanai", imagen:"https://xatimg.com/image/KuQMRAIakIMr.jpg", videoId:"g3K6zdx3kjM" },
+  { key:"Satoru", nombre:"Satoru Gojo", imagen:"https://xatimg.com/image/HE10Z9YQP0H4.jpg", videoId:"GwaRztMaoY0" }
+];
+
+/* -------------------------
+   Estado global
+   ------------------------- */
+const personajesDiv = document.getElementById('personajes');
+const piezasSueltaDiv = document.getElementById('piezas-suelta');
+const puzzleDiv = document.getElementById('puzzle');
+const tiempoSpan = document.getElementById('tiempo');
+const movimientosSpan = document.getElementById('movimientos');
+const btnPiezasCorrectas = document.getElementById('btn-piezas-correctas');
+const btnReiniciar = document.getElementById('btn-reiniciar');
+const jugarBtn = document.getElementById('jugar');
+const dificultadSelect = document.getElementById('dificultad');
+const tablaRecords = document.getElementById('tabla-records');
+const tbodyRecords = document.getElementById('tbody-records');
+const formNombre = document.getElementById('form-nombre-record');
+const inputNombre = document.getElementById('input-nombre');
+
+let personajeSeleccionado = null; // url imagen
+let personajeActualNombre = null; // nombre
+let tamaño = 3;
+let movimientos = 0;
+let tiempo = 0;
+let timer = null;
+let piezaSeleccionada = null;
+let estadoTablero = []; // array de {piezaId, correcta, timeoutId}
+let players = {}; // YT players
+let currentPlayer = null;
+let records = []; // records loaded from storage
+const AUDIO_SUCCESS = document.getElementById('audio-success');
+const AUDIO_ERROR = document.getElementById('audio-error');
+const AUDIO_FELICIDADES = document.getElementById('audio-felicidades');
+
+/* -------------------------
+   Contador visitas
+   ------------------------- */
+let visitas = parseInt(localStorage.getItem('contadorVisitas') || '0',10);
+visitas++;
+localStorage.setItem('contadorVisitas', visitas);
+document.getElementById('num-visitas').textContent = visitas;
+
+/* -------------------------
+   Construir la lista de personajes (DOM)
+   - click -> seleccion + reproducir su cancion (user gesture)
+   - dblclick -> pausa
+   ------------------------- */
+personajesData.forEach(p=>{
+  const div = document.createElement('div');
+  div.className = 'personaje';
+  div.innerHTML = `<img src="${p.imagen}" alt="${p.nombre}"><p>${p.nombre}</p>`;
+  // click: seleccionar personaje y reproducir su cancion
+  div.addEventListener('click', (ev)=>{
+    // visual select
+    document.querySelectorAll('.personaje').forEach(el=>el.classList.remove('selected'));
+    div.classList.add('selected');
+    personajeSeleccionado = p.imagen;
+    personajeActualNombre = p.nombre;
+    // reproduce song (gesture)
+    reproducirCancion(p.key);
+  });
+  // dblclick pausa la cancion
+  div.addEventListener('dblclick', ev=>{
+    ev.stopPropagation();
+    silenciarCancion();
+  });
+  personajesDiv.appendChild(div);
+});
+
+/* -------------------------
+   YouTube Iframe API setup
+   Creamos players en contenedores player-<key>
+   Se inicializan muteados para evitar autoplay policy problemas
+   Reproduciremos al hacer click (user gesture) -> funciona en la mayoría de navegadores
+   ------------------------- */
+function onYouTubeIframeAPIReady(){
+  personajesData.forEach(p=>{
+    players[p.key] = new YT.Player(`player-${p.key}`, {
+      height:'0', width:'0',
+      videoId: p.videoId,
+      playerVars: { autoplay:0, controls:0, loop:1, playlist:p.videoId, modestbranding:1, rel:0 },
+      events: {
+        onReady: ev=>{
+          try{ ev.target.mute(); }catch(e){}
+        },
+        onStateChange: onPlayerStateChange
+      }
+    });
+  });
+}
+function onPlayerStateChange(event){
+  // nada especial por ahora
+}
+function reproducirCancion(key){
+  // Play only after user interaction; the click event triggers this
+  const p = players[key];
+  if(!p) return;
+  try{
+    if(currentPlayer && currentPlayer !== p){
+      try{ currentPlayer.stopVideo(); }catch(e){}
+    }
+    currentPlayer = p;
+    // ensure unmute so user hears it (we muted in ready to bypass autoplay policy but we can unmute on gesture)
+    try{ currentPlayer.unMute(); }catch(e){}
+    currentPlayer.playVideo();
+  }catch(e){
+    console.warn('error reproducirCancion',e);
+  }
+}
+function silenciarCancion(){
+  if(currentPlayer && currentPlayer.pauseVideo){
+    try{ currentPlayer.pauseVideo(); }catch(e){}
+    currentPlayer = null;
+  }
+}
+
+/* -------------------------
+   Funciones Juego
+   ------------------------- */
+function iniciarJuego(){
+  if(!personajeSeleccionado){
+    alert('Selecciona un personaje primero');
+    return;
+  }
+
+  // actualizar tamaño
+  tamaño = parseInt(dificultadSelect.value,10);
+  // reiniciar variables
+  movimientos = 0;
+  tiempo = 0;
+  piezaSeleccionada = null;
+  estadoTablero = new Array(tamaño * tamaño).fill(null).map(()=>({piezaId:null, correcta:false, timeoutId:null}));
+  document.getElementById('movimientos').textContent = movimientos;
+  document.getElementById('tiempo').textContent = tiempo;
+
+  // mostrar container
+  document.getElementById('juego-container').style.display = 'flex';
+
+  // configurar tablero
+  generarPiezas();
+  generarTableroVacio();
+
+  // iniciar timer
+  clearInterval(timer);
+  timer = setInterval(()=>{
+    tiempo++;
+    tiempoSpan.textContent = tiempo;
+  },1000);
+
+  // hacer visible tabla de records
+  document.getElementById('tabla-records').style.display = records.length ? 'table' : 'table';
+
+  // intentar reproducir la cancion si usuario hizo click en personaje (gesture)
+  // (si no, la reproducción ocurre al click en personaje)
+  if(currentPlayer && currentPlayer.playVideo){
+    try{ currentPlayer.playVideo(); }catch(e){}
+  }
+
+  actualizarBotonCorrectas();
+  cargarRecordesGuardados(); // refrescar records visibles
+}
+
+/* Genera las piezas en el área de selección en orden aleatorio */
+function generarPiezas(){
+  piezasSueltaDiv.innerHTML = '';
+  const coords = [];
+  for(let y=0;y<tamaño;y++){
+    for(let x=0;x<tamaño;x++){
+      coords.push({x,y});
+    }
+  }
+  // shuffle
+  for(let i=coords.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [coords[i],coords[j]] = [coords[j],coords[i]];
+  }
+  coords.forEach(c=>{
+    const d = document.createElement('div');
+    d.className = 'pieza';
+    d.style.width = `${Math.round(300 / tamaño)}px`;
+    d.style.height = `${Math.round(300 / tamaño)}px`;
+    d.style.backgroundImage = `url('${personajeSeleccionado}')`;
+    d.style.backgroundSize = `300px 300px`;
+    d.style.backgroundPosition = `-${(300 / tamaño)*c.x}px -${(300 / tamaño)*c.y}px`;
+    d.dataset.id = `${c.x},${c.y}`;
+    d.draggable = true;
+
+    // dragstart
+    d.addEventListener('dragstart', e=>{
+      d.classList.add('selected');
+      e.dataTransfer.setData('text/pieza', d.dataset.id);
+      // set drag image if supported
+      try{ e.dataTransfer.setDragImage(d, 20,20); }catch(e){}
+    });
+    d.addEventListener('dragend', ()=>d.classList.remove('selected'));
+
+    // click to select/touch
+    d.addEventListener('click', ()=>{
+      document.querySelectorAll('#piezas-suelta .pieza').forEach(p=>p.classList.remove('selected'));
+      d.classList.add('selected');
+      piezaSeleccionada = d;
+    });
+
+    piezasSueltaDiv.appendChild(d);
+  });
+}
+
+/* Tablero vacío y listeners */
+function generarTableroVacio(){
+  puzzleDiv.innerHTML = '';
+  puzzleDiv.style.gridTemplateColumns = `repeat(${tamaño}, ${Math.round(300/tamaño)}px)`;
+  puzzleDiv.style.gridTemplateRows = `repeat(${tamaño}, ${Math.round(300/tamaño)}px)`;
+
+  for(let i=0;i<tamaño*tamaño;i++){
+    const celda = document.createElement('div');
+    celda.style.width = `${Math.round(300 / tamaño)}px`;
+    celda.style.height = `${Math.round(300 / tamaño)}px`;
+    celda.style.border = '1px dashed #555';
+    celda.style.borderRadius = '6px';
+    celda.style.boxSizing = 'border-box';
+    celda.addEventListener('dragover', e=>e.preventDefault());
+    celda.addEventListener('drop', e=> {
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/pieza');
+      if(!id) return;
+      colocarPiezaEnCelda(celda, id);
+    });
+    // click to place selected piece
+    celda.addEventListener('click', ()=>{
+      if(piezaSeleccionada){
+        colocarPiezaEnCelda(celda, piezaSeleccionada.dataset.id);
+        // remove selection class
+        document.querySelectorAll('#piezas-suelta .pieza').forEach(p=>p.classList.remove('selected'));
+        piezaSeleccionada = null;
+      }
+    });
+    puzzleDiv.appendChild(celda);
+  }
+}
+
+/* Coloca la pieza (id string "x,y") en la celda */
+function colocarPiezaEnCelda(celda, piezaId){
+  // index de la celda
+  const index = Array.from(celda.parentNode.children).indexOf(celda);
+
+  // si pieza ya colocada en otra celda => no duplicar: si está en otro sitio, devolverla y prevenir si ya está en tablero en posición correcta
+  if(estadoTablero.some((pos,idx)=> pos && pos.piezaId === piezaId && idx !== index)){
+    // si ya existe en otra celda, no permitir duplicado: devolver la original y no colocar
+    devolverPiezaASeleccion(piezaId);
+    return;
+  }
+
+  // si la celda tiene pieza correcta, no permitir reemplazo
+  if(estadoTablero[index] && estadoTablero[index].correcta) return;
+
+  // si la celda ya tenía pieza (incorrecta), devolverla ahora
+  if(estadoTablero[index] && estadoTablero[index].piezaId){
+    if(!estadoTablero[index].correcta){
+      devolverPiezaASeleccion(estadoTablero[index].piezaId);
+      if(estadoTablero[index].timeoutId){ clearTimeout(estadoTablero[index].timeoutId); estadoTablero[index].timeoutId = null; }
+      estadoTablero[index] = {piezaId:null, correcta:false, timeoutId:null};
+    } else {
+      // si estaba correcta, no se reemplaza
+      return;
+    }
+  }
+
+  // colocar visualmente
+  const [px,py] = piezaId.split(',').map(n=>parseInt(n,10));
+  celda.style.backgroundImage = `url('${personajeSeleccionado}')`;
+  celda.style.backgroundSize = `300px 300px`;
+  celda.style.backgroundPosition = `-${(300 / tamaño) * px}px -${(300 / tamaño) * py}px`;
+  celda.style.border = `3px solid ${'#ff00dd'}`;
+  celda.style.cursor = 'default';
+
+  // marcar en estado
+  estadoTablero[index].piezaId = piezaId;
+
+  // eliminar pieza de selección si existe ahí
+  eliminarPiezaDeSeleccion(piezaId);
+
+  // incrementar movimiento
+  movimientos++;
+  movimientosSpan.textContent = movimientos;
+
+  // comprobar correcto
+  const col = index % tamaño;
+  const row = Math.floor(index / tamaño);
+  const correcta = (px === col && py === row);
+  estadoTablero[index].correcta = correcta;
+
+  if(correcta){
+    // bloquear
+    celda.style.border = '3px solid #00ff88';
+    celda.style.cursor = 'default';
+    // sonido sutil
+    try{ AUDIO_SUCCESS.currentTime = 0; AUDIO_SUCCESS.play(); }catch(e){}
+    // cancelar timeout si hay
+    if(estadoTablero[index].timeoutId){ clearTimeout(estadoTablero[index].timeoutId); estadoTablero[index].timeoutId = null; }
+    actualizarBotonCorrectas();
+    checarVictoria();
+  } else {
+    // sonido error y programar devolución después de 1s
+    try{ AUDIO_ERROR.currentTime = 0; AUDIO_ERROR.play(); }catch(e){}
+    if(estadoTablero[index].timeoutId) clearTimeout(estadoTablero[index].timeoutId);
+    estadoTablero[index].timeoutId = setTimeout(()=>{
+      // si la pieza no fue cambiado por otro evento meanwhile
+      if(estadoTablero[index] && estadoTablero[index].piezaId === piezaId && !estadoTablero[index].correcta){
+        devolverPiezaASeleccion(piezaId);
+        // limpiar celda
+        celda.style.backgroundImage = '';
+        celda.style.border = '1px dashed #555';
+        celda.style.cursor = 'pointer';
+        estadoTablero[index] = {piezaId:null, correcta:false, timeoutId:null};
+        actualizarBotonCorrectas();
+      }
+    }, 1000);
+  }
+  actualizarBotonCorrectas();
+}
+
+/* Eliminar pieza de la selección si fue colocada */
+function eliminarPiezaDeSeleccion(piezaId){
+  const candidate = piezasSueltaDiv.querySelector(`.pieza[data-id='${piezaId}']`);
+  if(candidate) candidate.remove();
+}
+
+/* Devolver pieza a la selección (si no existe ya) */
+function devolverPiezaASeleccion(piezaId){
+  if(piezasSueltaDiv.querySelector(`.pieza[data-id='${piezaId}']`)) return; // ya existe
+  const [x,y] = piezaId.split(',').map(Number);
+  const d = document.createElement('div');
+  d.className = 'pieza';
+  d.style.width = `${Math.round(300 / tamaño)}px`;
+  d.style.height = `${Math.round(300 / tamaño)}px`;
+  d.style.backgroundImage = `url('${personajeSeleccionado}')`;
+  d.style.backgroundSize = `300px 300px`;
+  d.style.backgroundPosition = `-${(300 / tamaño)*x}px -${(300 / tamaño)*y}px`;
+  d.dataset.id = piezaId;
+  d.draggable = true;
+  // drag handlers
+  d.addEventListener('dragstart', e=>{
+    d.classList.add('selected');
+    e.dataTransfer.setData('text/pieza', d.dataset.id);
+    try{ e.dataTransfer.setDragImage(d,20,20); }catch(e){}
+  });
+  d.addEventListener('dragend', ()=>d.classList.remove('selected'));
+  d.addEventListener('click', ()=>{
+    document.querySelectorAll('#piezas-suelta .pieza').forEach(p=>p.classList.remove('selected'));
+    d.classList.add('selected');
+    piezaSeleccionada = d;
+  });
+  piezasSueltaDiv.appendChild(d);
+}
+
+/* Actualizar botón "Piezas correctas X/Y" */
+function actualizarBotonCorrectas(){
+  const total = tamaño * tamaño;
+  const correctas = estadoTablero.filter(p => p && p.correcta).length;
+  btnPiezasCorrectas.textContent = `Piezas correctas ${correctas}/${total}`;
+}
+
+/* Comprobar victoria */
+function checarVictoria(){
+  if(estadoTablero.every(p => p && p.correcta)){
+    // win
+    clearInterval(timer);
+    try{ AUDIO_FELICIDADES.currentTime = 0; AUDIO_FELICIDADES.play(); }catch(e){}
+    // mensaje y mostrar formulario
+    setTimeout(()=>{
+      alert('¡Lo lograste, eres un maestro del puzzle! 🎉');
+      mostrarFormGuardar();
+    }, 300);
+  }
+}
+
+/* Mostrar form para guardar nombre */
+function mostrarFormGuardar(){
+  formNombre.style.display = 'flex';
+  inputNombre.focus();
+}
+
+/* Reiniciar juego */
+function reiniciar(){
+  // detener timers y reset
+  clearInterval(timer);
+  movimientos = 0;
+  tiempo = 0;
+  document.getElementById('movimientos').textContent = movimientos;
+  tiempoSpan.textContent = tiempo;
+  iniciarJuego();
+}
+
+/* -------------------------
+   Records (localStorage)
+   ------------------------- */
+const STORAGE_KEY = 'puzzleRecords_v1';
+
+function cargarRecordesGuardados(){
+  const saved = localStorage.getItem(STORAGE_KEY);
+  records = saved ? JSON.parse(saved) : [];
+  mostrarRecords();
+}
+
+function mostrarRecords(){
+  tbodyRecords.innerHTML = '';
+  if(!records || records.length===0){
+    document.getElementById('tabla-records').style.display = 'none';
+    return;
+  }
+  document.getElementById('tabla-records').style.display = 'table';
+  records.forEach((r, idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${idx+1}</td>
+                    <td>${escapeHtml(r.personaje)}</td>
+                    <td>${r.dificultad}</td>
+                    <td>${r.tiempo}</td>
+                    <td>${r.movimientos}</td>
+                    <td>${escapeHtml(r.nombre)}</td>`;
+    tbodyRecords.appendChild(tr);
+  });
+}
+
+/* Guardar record (ordenar por tiempo asc, luego movimientos asc), limitar a 20 */
+function guardarRecord(nombre){
+  const nuevo = {
+    personaje: personajeActualNombre || 'Desconocido',
+    dificultad: `${tamaño}x${tamaño}`,
+    tiempo: tiempo,
+    movimientos: movimientos,
+    nombre: nombre && nombre.trim() ? nombre.trim() : 'Anonimo'
+  };
+  records.push(nuevo);
+  records.sort((a,b)=>{
+    if(a.tiempo !== b.tiempo) return a.tiempo - b.tiempo;
+    return a.movimientos - b.movimientos;
+  });
+  records = records.slice(0,20);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  mostrarRecords();
+}
+
+/* -------------------------
+   UI bindings
+   ------------------------- */
+jugarBtn.addEventListener('click', ()=>{
+  iniciarJuego();
+  // mostrar tabla cuando se hace play
+  document.getElementById('tabla-records').style.display = 'table';
+});
+
+btnReiniciar.addEventListener('click', ()=>{
+  reiniciar();
+});
+
+// formulario de guardar record
+formNombre.addEventListener('submit', e=>{
+  e.preventDefault();
+  const nombre = inputNombre.value || 'Anonimo';
+  guardarRecord(nombre);
+  formNombre.style.display = 'none';
+  inputNombre.value = '';
+});
+
+// carga inicial
+cargarRecordesGuardados();
+
+/* -------------------------
+   Utility
+   ------------------------- */
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* -------------------------
+   Optimization: ensure audio elements are ready
+   ------------------------- */
+[AUDIO_SUCCESS, AUDIO_ERROR, AUDIO_FELICIDADES].forEach(a=>{
+  // try to load
+  try{ a.load(); }catch(e){}
+});
+
+/* -------------------------
+   Clean-up on unload
+   ------------------------- */
+window.addEventListener('beforeunload', ()=>{
+  clearInterval(timer);
+  if(currentPlayer && currentPlayer.pauseVideo) try{ currentPlayer.pauseVideo(); }catch(e){}
+});
+
+</script>
+</body>
+</html>
